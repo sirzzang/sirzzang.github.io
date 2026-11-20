@@ -1,0 +1,41 @@
+# 서빙 Deployment. 컨테이너가 시작할 때 mlflow models serve 가 모델 URI를 해석해 모델을 내려받는다
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alias-demo
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: alias-demo}
+  template:
+    metadata:
+      labels: {app: alias-demo}
+    spec:
+      containers:
+      - name: serve
+        image: alias-demo/mlflow:3.17.1
+        imagePullPolicy: Never
+        env:
+        - {name: MLFLOW_TRACKING_URI, value: "http://mlflow.mlflow:5000"}
+        - {name: MLFLOW_DISABLE_AGENT_HINT, value: "1"}
+        command:
+        - mlflow
+        - models
+        - serve
+        - --model-uri=models:/alias-demo@prod
+        - --env-manager=local
+        - --host=0.0.0.0
+        - --port=8080
+        readinessProbe:
+          httpGet: {path: /ping, port: 8080}
+          periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alias-demo
+spec:
+  selector: {app: alias-demo}
+  ports:
+  - port: 8080
+    targetPort: 8080
