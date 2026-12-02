@@ -1,0 +1,41 @@
+
+## production 이동과 캐시를 끈 조회, 새 프로세스 조회 (관찰용 파드)
+v1 labels=['production']
+v2 labels=[]
+v3 labels=['latest']
+production=v1
+  새 프로세스 기본 TTL: production=v1
+move production→v2 start=1795738217.297 end=1795738217.328
+production=v2
+  새 프로세스 기본 TTL: production=v2
+move production→v1 start=1795738225.600 end=1795738225.629
+production=v1
+  새 프로세스 기본 TTL: production=v1
+
+## label을 옮기는 동안의 langfuse-web 로그(공개 키는 치환)
+  2026-11-27T00:10:17.309Z info 	Updating prompt label-demo in project mlpe-prompt-label version 2 with labels production {"trace_id":"786dedd04df00faf72132e8f7df18484","span_id":"724f35ffe27e15ad","trace_flags":"01"}
+  2026-11-27T00:10:17.314Z info 	Setting labels for prompt: 547257a1-3185-4754-b3ba-8eef160f3ae3, label-demo, 2, ["production"] {"trace_id":"786dedd04df00faf72132e8f7df18484","span_id":"4e82696c5054407d","trace_flags":"01"}
+  2026-11-27T00:10:17.320Z info 	Triggering webhook for 2 prompts of project mlpe-prompt-label, touchedPromptIds: ["547257a1-3185-4754-b3ba-8eef160f3ae3","770d532a-1c83-463a-a296-1ee65ef721ec"] {"trace_id":"786dedd04df00faf72132e8f7df18484","span_id":"724f35ffe27e15ad","trace_flags":"01"}
+  2026-11-27T00:10:17.326Z info 	Audit log: prompt.update 547257a1-3185-4754-b3ba-8eef160f3ae3 by API_KEY "pk-lf-<redacted>" {"auditLog":true,"resourceType":"prompt","resourceId":"547257a1-3185-4754-b3ba-8eef160f3ae3","action":"update","actorType":"API_KEY","apiKeyId":"cmwxl83vs0004mp3hjcry1xsx","publicKey":"pk-lf-<redacted>","orgId":"mlpe-org","projectId":"mlpe-prompt-label","trace_id":"786dedd04df00faf72132e8f7df18484","span_id":"724f35ffe27e15ad","trace_flags":"01"}
+  2026-11-27T00:10:25.611Z info 	Updating prompt label-demo in project mlpe-prompt-label version 1 with labels production {"trace_id":"5c053798f1368d7d8a8d204fc2eb7572","span_id":"83f8ef3913efe3d5","trace_flags":"01"}
+  2026-11-27T00:10:25.613Z info 	Setting labels for prompt: 770d532a-1c83-463a-a296-1ee65ef721ec, label-demo, 1, ["production"] {"trace_id":"5c053798f1368d7d8a8d204fc2eb7572","span_id":"080cb8288a4b0d48","trace_flags":"01"}
+  2026-11-27T00:10:25.620Z info 	Triggering webhook for 2 prompts of project mlpe-prompt-label, touchedPromptIds: ["770d532a-1c83-463a-a296-1ee65ef721ec","547257a1-3185-4754-b3ba-8eef160f3ae3"] {"trace_id":"5c053798f1368d7d8a8d204fc2eb7572","span_id":"83f8ef3913efe3d5","trace_flags":"01"}
+  2026-11-27T00:10:25.626Z info 	Audit log: prompt.update 770d532a-1c83-463a-a296-1ee65ef721ec by API_KEY "pk-lf-<redacted>" {"auditLog":true,"resourceType":"prompt","resourceId":"770d532a-1c83-463a-a296-1ee65ef721ec","action":"update","actorType":"API_KEY","apiKeyId":"cmwxl83vs0004mp3hjcry1xsx","publicKey":"pk-lf-<redacted>","orgId":"mlpe-org","projectId":"mlpe-prompt-label","trace_id":"5c053798f1368d7d8a8d204fc2eb7572","span_id":"83f8ef3913efe3d5","trace_flags":"01"}
+
+## trace 수집: 관찰용 파드에서 prompt=를 넘긴 generation 하나를 보내고 events_full에 들어오기까지
+  보낸 시각(flush 시작) epoch=1795738233.869
+  events_full: label-demo	1	probe	1795738233.971
+  보낸 뒤 events_full created_at까지 0.1초 (폴링 1초 간격, 1회 관측)
+  SDK 분류(서버 로그의 upgrade_required 언급):
+    (언급 없음)
+
+## 실험 3 예상용 소스 확인: 정지 중 trace 내보내기 실패 처리 (이미지에 설치된 버전)
+  langfuse==3.1.3
+  opentelemetry-exporter-otlp-proto-http==1.45.2
+  opentelemetry-sdk==1.45.2
+  176:        timeout = timeout or int(os.environ.get(LANGFUSE_TIMEOUT, 5))
+  30:_MAX_RETRIES: Final[int] = 6
+  32:_DEFAULT_JITTER: Final[float] = 0.2
+  140:        return 2**retry * random.uniform(1 - self._jitter, 1 + self._jitter)
+  221:            if retry + 1 == _MAX_RETRIES or backoff > (deadline - time.time()) or self._shutdown_event.is_set():
+  187:                    self._exporter.export(batch)
