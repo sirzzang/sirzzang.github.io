@@ -19,7 +19,7 @@ tags:
   - Node-Lifecycle
   - unattended-upgrades
   - MLOps
-last_modified_at: 2026-10-21
+last_modified_at: 2026-12-02
 ---
 
 <br>
@@ -153,7 +153,9 @@ uncordon하던 시점에 노드 객체에는 ECC 이력이 하나도 없었다. 
 - 가드는 복귀를 판단할 때 이 점검 결과를 보지 않는다. 그래서 전원 사이클 뒤 조건이 채워지자 노드를 풀에 돌려놓았다.
 - 10월 18일까지 같은 카드의 세 번째 발생 기록은 없다.
 
-device plugin의 배정 결함은 업스트림에 수정을 제안해 리뷰가 진행 중이다.
+> **참고**: device plugin 배정 결함의 업스트림 경과
+>
+> 이 배정 결함은 9월에 업스트림에 [이슈](https://github.com/NVIDIA/k8s-device-plugin/issues/2038)와 수정 PR로 냈다. 메인테이너는 배정 가능한 장치만으로 토폴로지를 만드는 방향을 제시했고, NVIDIA 쪽이 그 방향을 plugin 안에서 구현한 [PR](https://github.com/NVIDIA/k8s-device-plugin/pull/2149)을 올려 처음 낸 PR은 닫았다. 2026년 12월 1일 기준 그 PR은 아직 머지되지 않았다.
 
 ## 노드 설정 장애
 
