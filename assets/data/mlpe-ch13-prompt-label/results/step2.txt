@@ -1,0 +1,64 @@
+
+## Postgres: 이름에 history, audit, log, event가 들어간 테이블
+  audit_log_staging
+  audit_logs
+  in_app_agent_events
+
+## Postgres prompts: label-demo 버전별 현재 labels와 수정 시각
+ version |    labels    |       created_at        |       updated_at        | created_by 
+---------+--------------+-------------------------+-------------------------+------------
+       1 | {production} | 2026-11-27 00:08:46.034 | 2026-11-27 00:26:22.647 | API
+       2 | {}           | 2026-11-27 00:08:46.072 | 2026-11-27 00:26:22.647 | API
+       3 | {latest}     | 2026-11-27 00:08:46.103 | 2026-11-27 00:08:46.103 | API
+(3 rows)
+
+
+## Postgres audit_logs, audit_log_staging 행 수
+  audit_logs|0
+  audit_log_staging|0
+
+## langfuse-web 표준 출력: 실험 1 구간의 label 이동 줄 (전문은 step2_langfuse_web_log.txt)
+  2026-11-27T00:13:31.119Z Updating prompt label-demo in project mlpe-prompt-label version 2
+  2026-11-27T00:13:31.122Z Setting labels for prompt: 547257a1-3185-4754-b3ba-8eef160f3ae3, label-demo, 2, ["production"]
+  2026-11-27T00:13:31.128Z Triggering webhook for 2 prompts of project mlpe-prompt-label,
+  2026-11-27T00:13:31.134Z Audit log: prompt.update 547257a1-3185-4754-b3ba-8eef160f3ae3 by API_KEY "pk-lf-<redacted>" {"auditLog":true,"resourceType"
+  2026-11-27T00:16:11.269Z Updating prompt label-demo in project mlpe-prompt-label version 1
+  2026-11-27T00:16:11.271Z Setting labels for prompt: 770d532a-1c83-463a-a296-1ee65ef721ec, label-demo, 1, ["production"]
+  2026-11-27T00:16:11.279Z Triggering webhook for 2 prompts of project mlpe-prompt-label,
+  2026-11-27T00:16:11.284Z Audit log: prompt.update 770d532a-1c83-463a-a296-1ee65ef721ec by API_KEY "pk-lf-<redacted>" {"auditLog":true,"resourceType"
+  2026-11-27T00:18:49.790Z Updating prompt label-demo in project mlpe-prompt-label version 2
+  2026-11-27T00:18:49.792Z Setting labels for prompt: 547257a1-3185-4754-b3ba-8eef160f3ae3, label-demo, 2, ["production"]
+  2026-11-27T00:18:49.798Z Triggering webhook for 2 prompts of project mlpe-prompt-label,
+  2026-11-27T00:18:49.804Z Audit log: prompt.update 547257a1-3185-4754-b3ba-8eef160f3ae3 by API_KEY "pk-lf-<redacted>" {"auditLog":true,"resourceType"
+  2026-11-27T00:26:22.640Z Updating prompt label-demo in project mlpe-prompt-label version 1
+  2026-11-27T00:26:22.643Z Setting labels for prompt: 770d532a-1c83-463a-a296-1ee65ef721ec, label-demo, 1, ["production"]
+  2026-11-27T00:26:22.652Z Triggering webhook for 2 prompts of project mlpe-prompt-label,
+  2026-11-27T00:26:22.657Z Audit log: prompt.update 770d532a-1c83-463a-a296-1ee65ef721ec by API_KEY "pk-lf-<redacted>" {"auditLog":true,"resourceType"
+  이동 줄 수: Setting labels 4, Audit log 4
+
+## trace(ClickHouse events_full): 실험 1 구간 generation answer의 파드별, 버전별 행 수
+   ┌─pod────────────────────────────────┬─prompt_name─┬─prompt_version─┬───n─┬──────────────────────first─┬───────────────────────last─┐
+1. │ prompt-label-demo-764b6ffd85-fn8m2 │ label-demo  │              1 │ 138 │ 2026-11-27 00:12:16.208000 │ 2026-11-27 00:28:02.098000 │
+2. │ prompt-label-demo-764b6ffd85-fn8m2 │ label-demo  │              2 │ 126 │ 2026-11-27 00:14:21.124000 │ 2026-11-27 00:27:06.062000 │
+3. │ prompt-label-demo-764b6ffd85-jkzsd │ label-demo  │              1 │ 121 │ 2026-11-27 00:12:36.527000 │ 2026-11-27 00:28:02.098000 │
+4. │ prompt-label-demo-764b6ffd85-jkzsd │ label-demo  │              2 │ 144 │ 2026-11-27 00:13:39.104000 │ 2026-11-27 00:26:24.042000 │
+5. │ prompt-label-demo-764b6ffd85-wrrd8 │ label-demo  │              1 │ 115 │ 2026-11-27 00:12:56.811000 │ 2026-11-27 00:28:02.097000 │
+6. │ prompt-label-demo-764b6ffd85-wrrd8 │ label-demo  │              2 │ 154 │ 2026-11-27 00:13:59.113000 │ 2026-11-27 00:26:40.051000 │
+   └────────────────────────────────────┴─────────────┴────────────────┴─────┴────────────────────────────┴────────────────────────────┘
+  trace 행 합계: 798
+  앱 로그 요청 줄 합계: 798
+  fallback 응답의 trace(prompt_name 비어 있음): 0
+
+## trace만으로 다시 그린 이동 1(production→v2)의 파드별 전환: 이동 뒤 마지막 v1과 첫 v2
+   ┌─pod────────────────────────────────┬────────────────────last_v1─┬───────────────────first_v2─┬─first_v2_after_move_s─┐
+1. │ prompt-label-demo-764b6ffd85-jkzsd │ 2026-11-27 00:13:37.098000 │ 2026-11-27 00:13:39.104000 │                     8 │
+2. │ prompt-label-demo-764b6ffd85-wrrd8 │ 2026-11-27 00:13:57.110000 │ 2026-11-27 00:13:59.113000 │                    28 │
+3. │ prompt-label-demo-764b6ffd85-fn8m2 │ 2026-11-27 00:14:19.122000 │ 2026-11-27 00:14:21.124000 │                    50 │
+   └────────────────────────────────────┴────────────────────────────┴────────────────────────────┴───────────────────────┘
+
+## Git: prompt-label-demo 브랜치 커밋
+  a59a2426fd67d1a3aa84fd65cd791b3bf30db195	refs/heads/prompt-label-demo
+  a59a242 2026-11-27 09:09:03 +0900 app: prompt-label-demo (프롬프트 label-demo@production)
+
+## Argo CD: sync, health, history
+  sync=Synced@a59a2426fd67d1a3aa84fd65cd791b3bf30db195 health=Healthy history=[id=0 a59a2426fd67d1a3aa84fd65cd791b3bf30db195 2026-11-27T00:09:04Z]

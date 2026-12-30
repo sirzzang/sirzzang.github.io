@@ -1,0 +1,87 @@
+# 실험 전용 MLflow. 백엔드(SQLite)와 아티팩트를 같은 PVC에 두고 아티팩트는 서버가 프록시한다.
+# 서빙 파드와 호스트 스크립트는 MLflow HTTP 주소만 알면 된다.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mlflow
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mlflow-data
+  namespace: mlflow
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: mlflow}
+  template:
+    metadata:
+      labels: {app: mlflow}
+    spec:
+      containers:
+      - name: mlflow
+        image: alias-demo/mlflow:3.17.1
+        imagePullPolicy: Never
+        command:
+        - mlflow
+        - server
+        - --host=0.0.0.0
+        - --port=5000
+        - --workers=1
+        - --backend-store-uri=sqlite:////data/mlflow.db
+        - --artifacts-destination=/data/artifacts
+        # 기본값은 localhost(모든 포트)와 사설 IP만 받는다. 값을 주면 기본값을 대체하므로 클러스터 안 서비스 이름과 함께 호스트 port-forward 주소도 다시 적는다
+        - --allowed-hosts=mlflow.mlflow:5000,127.0.0.1:5051,localhost:5051
+        ports:
+        - containerPort: 5000
+        readinessProbe:
+          httpGet: {path: /health, port: 5000}
+          periodSeconds: 5
+        volumeMounts:
+        - {name: data, mountPath: /data}
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: mlflow-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+  namespace: mlflow
+spec:
+  selector: {app: mlflow}
+  ports:
+  - port: 5000
+    targetPort: 5000
+---
+# 파드별 응답을 클러스터 안에서 확인하는 관찰용 파드. Argo CD가 관리하지 않는다
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: alias-probe
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: probe
+  namespace: alias-probe
+spec:
+  containers:
+  - name: probe
+    image: alias-demo/mlflow:3.17.1
+    imagePullPolicy: Never
+    command: [sleep, infinity]
